@@ -876,3 +876,12 @@
 - **조치**: 코드 변경 없음.
 - **PR**: 없음.
 - **알림**: maintenance-bot의 `notify` 액션으로 "오늘 점검: 특이사항 없음" 발송함.
+
+## 2026-12-22 — 야간 점검 루틴 실행, 새 버그 없음 (cron timeout 승인 요청)
+
+- **트리거**: 야간 점검 루틴 실행. `maintenance-bot`에 `{"action":"list"}` POST 성공 — 열린 제보 0건.
+- **health 지표**: `daily-check` cron 활성(`0 12 * * *`), 구독 4개(전날과 동일). 최근 http 응답 2건 — 09:13:23Z 200, 12:00:00Z null. 4xx/5xx 없음.
+- **진단**: 12:00 null은 11-13 로그의 진단과 같은 현상. 오늘 `daily-check`/`webpush.ts`/SQL 17번 섹션을 다시 읽어보니 코드상 timeout 설명과 맞음(cron 호출에 `timeout_milliseconds` 없음, 함수는 발송을 다 기다린 뒤 응답). 단, 추정이며 Edge Function 로그나 `net._http_response`의 에러 메시지로 직접 확인한 것은 아님. null인 날에는 `daily-check`가 실제로 성공했는지 이 지표로 알 수 없음.
+- **조치**: 코드 변경 없음. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql` 17번 섹션의 `net.http_post`에 `timeout_milliseconds := 30000` 추가. 11-13부터 로그에는 "승인 대기"로 적어왔지만 알림은 "특이사항 없음"으로 나가서, 이번에는 알림에 승인 요청을 포함함.
+- **PR**: 없음.
+- **알림**: maintenance-bot의 `notify` 액션으로 새 버그 없음 + cron timeout 설정 승인 필요 내용을 발송(결과는 실행 세션에서 확인).
