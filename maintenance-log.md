@@ -894,3 +894,12 @@
 - **조치**: 코드 변경 없음. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql` 17번 섹션의 `net.http_post`에 `timeout_milliseconds := 30000` 추가(12-22에 요청, 아직 미반영).
 - **PR**: 없음.
 - **알림**: maintenance-bot의 `notify` 액션으로 특이사항 없음 + cron timeout 승인 대기 내용을 발송(결과는 실행 세션에서 확인).
+
+## 2026-12-24 — 야간 점검 루틴 실행, 새 이상 없음 (cron timeout 승인 대기)
+
+- **트리거**: 야간 점검 루틴 실행. `maintenance-bot`에 `{"action":"list"}` POST 성공 — 열린 제보 0건.
+- **health 지표**: `daily-check` cron 활성(`0 12 * * *`), 구독 4개(전날과 동일). 최근 http 응답 2건 — 10:34:16Z 200, 12:00:00Z null. 4xx/5xx 없음.
+- **진단**: 12:00 null은 11-13/12-22 로그와 같은 현상(cron `net.http_post` 기본 timeout으로 추정, 직접 확인된 것은 아님). 이 지표만으로는 오늘 `daily-check`가 끝까지 성공했는지 알 수 없음.
+- **조치**: 코드 변경 없음. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql` 17번 섹션의 `net.http_post`에 `timeout_milliseconds := 30000` 추가(12-22에 요청, 아직 미반영).
+- **PR**: 없음.
+- **알림**: maintenance-bot의 `notify` 액션으로 특이사항 없음 + cron timeout 승인 대기 내용을 발송(결과는 실행 세션에서 확인).
