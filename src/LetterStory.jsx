@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import SignedImage from "./SignedImage";
 import { IconX } from "./Icons";
@@ -72,6 +72,18 @@ export default function LetterStory({ letter, people, me, anniversary, byDate, o
   useBackClose(onClose);
   const [idx, setIdx] = useState(0);
   const [opened, setOpened] = useState(false);
+  const paperRef = useRef(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  const checkMore = () => {
+    const p = paperRef.current;
+    if (p) setMoreBelow(p.scrollHeight - p.scrollTop - p.clientHeight > 8);
+  };
+  useEffect(() => {
+    if (!opened) return;
+    checkMore();
+    window.addEventListener("resize", checkMore);
+    return () => window.removeEventListener("resize", checkMore);
+  }, [opened]);
 
   const author = people?.[letter.author_id] || {};
   const authorName = author.display_name || "상대";
@@ -199,7 +211,8 @@ export default function LetterStory({ letter, people, me, anniversary, byDate, o
               <div style={st.sub}>눌러서 열어보세요</div>
             </div>
           ) : (
-            <div style={st.paper} className="no-scrollbar" onClick={(e) => e.stopPropagation()}>
+            <div style={st.paperWrap} onClick={(e) => e.stopPropagation()}>
+            <div ref={paperRef} style={st.paper} className="no-scrollbar" onScroll={checkMore}>
               {letter.title && <div style={st.paperTitle}>{letter.title}</div>}
               <div style={st.paperBody}>{letter.body}</div>
               <div style={st.paperFrom}>
@@ -207,6 +220,12 @@ export default function LetterStory({ letter, people, me, anniversary, byDate, o
                 <br />
                 {authorName} 씀
               </div>
+            </div>
+            {moreBelow && (
+              <div style={st.moreFade}>
+                <span style={st.moreHint}>아래로 내려서 계속 읽기 ↓</span>
+              </div>
+            )}
             </div>
           )}
           {letterIdx > 0 && (
@@ -266,9 +285,12 @@ const st = {
   envelope: { position: "relative", width: 230, height: 150, borderRadius: 10, background: "linear-gradient(160deg,#FFF6EE,#F4DCCB)", boxShadow: "0 16px 40px rgba(0,0,0,0.35)", animation: "lsFloat 2.6s ease-in-out infinite", overflow: "hidden" },
   envFlap: { position: "absolute", left: 0, right: 0, top: 0, height: 0, borderLeft: "115px solid transparent", borderRight: "115px solid transparent", borderTop: "88px solid #EBC6AE" },
   envSeal: { position: "absolute", left: "50%", top: 66, transform: "translateX(-50%)", width: 40, height: 40, borderRadius: 20, background: "#D9679A", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, boxShadow: "0 3px 10px rgba(0,0,0,0.25)" },
-  paper: { width: "100%", maxWidth: 380, maxHeight: "72vh", overflowY: "auto", background: "#FFFBF6", color: "#3A2A24", borderRadius: 16, padding: "26px 22px", textAlign: "left", boxShadow: "0 18px 50px rgba(0,0,0,0.4)", animation: "lsPaper .7s cubic-bezier(.2,.8,.2,1)", userSelect: "text" },
+  paperWrap: { position: "absolute", top: "calc(max(12px, env(safe-area-inset-top)) + 58px)", bottom: "calc(max(22px, env(safe-area-inset-bottom)) + 44px)", left: 14, right: 14, maxWidth: 420, margin: "0 auto", borderRadius: 16, overflow: "hidden", boxShadow: "0 18px 50px rgba(0,0,0,0.4)", animation: "lsPaper .7s cubic-bezier(.2,.8,.2,1)" },
+  paper: { height: "100%", boxSizing: "border-box", overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", background: "#FFFBF6", color: "#3A2A24", padding: "24px 20px 34px", textAlign: "left", userSelect: "text" },
+  moreFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 64, background: "linear-gradient(to bottom, rgba(255,251,246,0), #FFFBF6 70%)", display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 10, pointerEvents: "none" },
+  moreHint: { fontSize: 12, fontWeight: 700, color: "#B0553B", animation: "lsFloat 1.8s ease-in-out infinite" },
   paperTitle: { fontSize: 18, fontWeight: 800, marginBottom: 14, color: "#B0553B" },
-  paperBody: { fontSize: 15, lineHeight: 1.85, whiteSpace: "pre-wrap", wordBreak: "keep-all" },
+  paperBody: { fontSize: 14.5, lineHeight: 1.8, whiteSpace: "pre-wrap", wordBreak: "keep-all" },
   paperFrom: { marginTop: 22, textAlign: "right", fontSize: 13, color: "#8A6A5E", lineHeight: 1.6 },
   prevBtn: { position: "absolute", bottom: "max(22px, env(safe-area-inset-bottom))", left: 18, border: "none", background: "rgba(255,255,255,0.15)", color: "#fff", borderRadius: 14, padding: "7px 13px", fontSize: 12.5, cursor: "pointer" },
 };
