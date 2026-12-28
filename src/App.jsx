@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { S, css } from "./styles";
 import { anniversaryInfo } from "./utils";
 import { useEntries } from "./useEntries";
 import { useSchedules } from "./useSchedules";
 import { useNotifications } from "./useNotifications";
+import { useLetters } from "./useLetters";
 import { useHideOnScroll } from "./useHideOnScroll";
 import { ensurePushHealthy } from "./push";
 import { useBackClose, setRootBackHandler, armRootGuard, exitApp } from "./backStack";
@@ -22,6 +23,8 @@ import ProfileView from "./ProfileView";
 import AnniversarySheet from "./AnniversarySheet";
 import { toast } from "./toast";
 import NotificationSheet from "./NotificationSheet";
+import LetterSheet from "./LetterSheet";
+import LetterStory from "./LetterStory";
 import Avatar from "./Avatar";
 import ToastHost from "./ToastHost";
 import { IconToday, IconCalendar, IconList, IconStar, IconSettings, IconBell } from "./Icons";
@@ -38,11 +41,15 @@ export default function App() {
   const finishIntro = useCallback(() => setIntroDone(true), []);
 
   const wantsRecap = new URLSearchParams(window.location.search).get("recap");
+  const [wantsLetter, setWantsLetter] = useState(() => new URLSearchParams(window.location.search).get("letter"));
   const [tab, setTab] = useState(wantsRecap ? "timeline" : "today");
   const [autoRecap, setAutoRecap] = useState(() => (wantsRecap ? Date.now() : null));
   const [selected, setSelected] = useState(null);
   const [annEditOpen, setAnnEditOpen] = useState(false);
   const [notiOpen, setNotiOpen] = useState(false);
+  const [lettersOpen, setLettersOpen] = useState(false);
+  const [storyLetter, setStoryLetter] = useState(null);
+  const shownLettersRef = useRef(new Set());
   const [profileViewId, setProfileViewId] = useState(null);
   const [editProfileSignal, setEditProfileSignal] = useState(0);
   const [nowTick, setNowTick] = useState(Date.now());
@@ -69,7 +76,7 @@ export default function App() {
 
   // 리캡 알림 클릭으로 들어온 경우, 주소창의 ?recap=1 은 한 번 쓰고 지운다
   useEffect(() => {
-    if (wantsRecap) window.history.replaceState({}, "", window.location.pathname);
+    if (wantsRecap || wantsLetter) window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
   // 초대코드 만료 표시 갱신용
@@ -155,6 +162,23 @@ export default function App() {
   const { byDate, saveEntry, uploadPhotos, deletePhoto, deleteEntry } = useEntries(coupleId, userId);
   const { schedules, byDate: scheduleByDate, addSchedule, updateSchedule, deleteSchedule } = useSchedules(coupleId);
   const notifications = useNotifications(userId);
+  const { letters, saveLetter, deleteLetter, markOpened } = useLetters(coupleId, userId);
+
+  // 상대가 보낸 편지가 열렸는데 아직 안 읽었으면 앱을 열자마자 펼쳐준다 (알림 딥링크 ?letter=<id> 포함).
+  // 열어보기 전에 닫으면 이번 실행에선 다시 안 띄우고, 다음에 앱을 열 때 다시 띄운다.
+  useEffect(() => {
+    if (storyLetter || !userId) return;
+    const now = Date.now();
+    const target =
+      (wantsLetter && letters.find((l) => l.id === wantsLetter)) ||
+      letters.find(
+        (l) => l.author_id !== userId && !l.opened_at && new Date(l.unlock_at).getTime() <= now && !shownLettersRef.current.has(l.id)
+      );
+    if (!target) return;
+    shownLettersRef.current.add(target.id);
+    if (wantsLetter) setWantsLetter(null);
+    setStoryLetter(target);
+  }, [letters, userId, wantsLetter, storyLetter]);
 
   const signOut = async () => {
     try {
@@ -386,6 +410,10 @@ export default function App() {
             setProfileViewId(null);
             setAnnEditOpen(true);
           }}
+          onOpenLetters={() => {
+            setProfileViewId(null);
+            setLettersOpen(true);
+          }}
           onRefresh={loadProfile}
           onClose={() => setProfileViewId(null)}
         />
@@ -398,12 +426,38 @@ export default function App() {
           clearAll={notifications.clearAll}
           onOpenUrl={(url) => {
             setNotiOpen(false);
+            const m = /letter=([0-9a-f-]+)/.exec(url);
+            if (m) setWantsLetter(m[1]);
             if (url.includes("recap=1")) {
               setTab("timeline");
               setAutoRecap(Date.now());
             }
           }}
           onClose={() => setNotiOpen(false)}
+        />
+      )}
+
+      {lettersOpen && (
+        <LetterSheet
+          letters={letters}
+          me={userId}
+          people={people}
+          saveLetter={saveLetter}
+          deleteLetter={deleteLetter}
+          onRead={(l) => setStoryLetter(l)}
+          onClose={() => setLettersOpen(false)}
+        />
+      )}
+
+      {storyLetter && (
+        <LetterStory
+          letter={storyLetter}
+          people={people}
+          me={userId}
+          anniversary={couple?.anniversary_date}
+          byDate={byDate}
+          onOpened={markOpened}
+          onClose={() => setStoryLetter(null)}
         />
       )}
 

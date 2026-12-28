@@ -791,6 +791,80 @@ begin
   end;
 end $$;
 
+-- ────────────────────────────────────────────────
+-- 25) 시간 잠금 편지 (기념일 깜짝 편지)
+--     · 쓴 사람은 언제든 읽을 수 있고, 상대는 unlock_at 이 지나야 보인다(RLS 로 서버에서 막음).
+--     · 공개 시각이 지나면 1분마다 도는 cron 이 상대에게 "편지가 도착했어요" 푸시를 1번 보낸다.
+--     · 상대가 처음 열어본 시각은 mark_letter_opened() 로 기록(앱이 자동으로 띄울지 판단용).
+-- ────────────────────────────────────────────────
+create table if not exists letters (
+  id          uuid primary key default gen_random_uuid(),
+  couple_id   uuid not null references couples(id) on delete cascade,
+  author_id   uuid not null references auth.users(id) on delete cascade,
+  title       text not null default '',
+  body        text not null,
+  unlock_at   timestamptz not null,
+  notified_at timestamptz,
+  opened_at   timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists letters_couple_unlock_idx on letters (couple_id, unlock_at);
+
+alter table letters enable row level security;
+drop policy if exists "letters select" on letters;
+create policy "letters select" on letters for select
+  using (couple_id = public.my_couple_id() and (author_id = auth.uid() or unlock_at <= now()));
+drop policy if exists "letters insert" on letters;
+create policy "letters insert" on letters for insert
+  with check (couple_id = public.my_couple_id() and author_id = auth.uid());
+drop policy if exists "letters update" on letters;
+create policy "letters update" on letters for update
+  using (author_id = auth.uid()) with check (author_id = auth.uid() and couple_id = public.my_couple_id());
+drop policy if exists "letters delete" on letters;
+create policy "letters delete" on letters for delete using (author_id = auth.uid());
+
+create or replace function public.mark_letter_opened(p_id uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.letters set opened_at = now()
+   where id = p_id and opened_at is null and author_id <> auth.uid()
+     and couple_id = public.my_couple_id() and unlock_at <= now();
+$$;
+
+create or replace function public.deliver_due_letters()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  l record;
+  author_name text;
+begin
+  for l in
+    select * from public.letters
+     where notified_at is null and unlock_at <= now() and unlock_at > now() - interval '1 day'
+     for update skip locked
+  loop
+    update public.letters set notified_at = now() where id = l.id;
+    select coalesce(nullif(display_name, ''), '상대') into author_name from public.profiles where id = l.author_id;
+    perform public.notify_partner(l.couple_id, l.author_id, '💌 편지가 도착했어요',
+      author_name || '님이 보낸 편지가 열렸어요. 지금 열어보세요', '/?letter=' || l.id, 'always');
+  end loop;
+end;
+$$;
+revoke execute on function public.deliver_due_letters() from public, anon, authenticated;
+
+do $$
+begin
+  perform cron.unschedule('deliver-letters');
+exception when others then null;
+end $$;
+select cron.schedule('deliver-letters', '* * * * *', $cron$ select public.deliver_due_letters(); $cron$);
+
 -- ============================================================
 --  끝! "Success. No rows returned" 이 뜨면 정상입니다.
 -- ============================================================

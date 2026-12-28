@@ -20,6 +20,7 @@ export default function ProfileView({
   onEditProfile,
   onGoTimeline,
   onOpenAnniversary,
+  onOpenLetters,
   onRefresh,
   onClose,
 }) {
@@ -182,6 +183,10 @@ export default function ProfileView({
               <span style={st.actionIcon}>💗</span>
               <span>{cooldownLeft > 0 ? `${cooldownText} 후` : "생각나서 콕"}</span>
             </button>
+            <button style={st.actionBtn} onClick={onOpenLetters}>
+              <span style={st.actionIcon}>💌</span>
+              <span>편지</span>
+            </button>
           </>
         )}
       </div>
@@ -301,7 +306,7 @@ const st = {
   actionBtn: {
     flex: "1 1 0",
     maxWidth: 130,
-    minWidth: 88,
+    minWidth: 0,
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
