@@ -930,3 +930,12 @@
 - **조치**: 코드 변경 없음. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql` 17번 섹션의 `net.http_post`에 `timeout_milliseconds := 30000` 추가(12-22에 요청, 아직 미반영).
 - **PR**: 없음.
 - **알림**: maintenance-bot의 `notify` 액션으로 특이사항 없음 + cron timeout 승인 대기 내용을 발송(결과는 실행 세션에서 확인).
+
+## 2026-12-28 — 야간 점검 루틴 실행, 11:30 null 응답 1건 추가 확인 (SQL timeout 승인 대기)
+
+- **트리거**: 야간 점검 루틴 실행. `maintenance-bot`에 `{"action":"list"}` POST 성공 — 열린 제보 0건.
+- **health 지표**: cron 2개 모두 활성 — `daily-check`(`0 12 * * *`), 오늘 추가된 `deliver-letters`(`* * * * *`). 구독 4개(전날과 동일). 최근 http 응답 2건(11:30:00Z, 12:00:00Z) 모두 status_code null — 4xx/5xx 없음.
+- **진단**: 12:00 null은 기존과 같은 현상(`net.http_post` 기본 timeout으로 추정, 직접 확인된 것은 아님). 11:30 null은 처음 보는 시각으로, 정각에 찍힌 점으로 보아 `deliver-letters` → `notify_partner()` → `send-push` 호출로 추정. `deliver_due_letters()`는 발송 결과와 무관하게 `notified_at`을 먼저 채우고 재시도하지 않으므로, 실제로 발송이 실패했다면 그 푸시는 다시 가지 않음(편지 자체는 앱을 열면 보임). 이 지표만으로는 두 건의 발송 성공 여부를 알 수 없음.
+- **조치**: 코드 변경 없음. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql`의 `net.http_post` 두 곳(16번 섹션 `notify_partner()`, 17번 섹션 `daily-check` cron)에 `timeout_milliseconds := 30000` 추가. 17번은 12-22에 요청했고 아직 미반영, 16번은 이번에 추가 요청.
+- **PR**: 없음.
+- **알림**: maintenance-bot의 `notify` 액션으로 위 내용을 발송(결과는 실행 세션에서 확인).
