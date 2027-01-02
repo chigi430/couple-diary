@@ -980,3 +980,14 @@
 - **조치**: 코드 변경 없음. 공휴일 누락은 제보/health 지표 건이 아니라서 수정하지 않고 알리기만 함 — 2027년 데이터 추가 필요. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql`의 `net.http_post` 두 곳(16번 섹션 `notify_partner()`, 17번 섹션 `daily-check` cron)에 `timeout_milliseconds := 30000` 추가(17번은 12-22, 16번은 12-28에 요청, 저장소 기준 아직 미반영).
 - **PR**: 없음.
 - **알림**: maintenance-bot의 `notify` 액션으로 위 내용을 발송(결과는 실행 세션에서 확인).
+
+## 2027-01-02 — 야간 점검 루틴 실행, 새 이상 없음 (2027년 공휴일 데이터·SQL timeout 승인 대기)
+
+- **트리거**: 야간 점검 루틴 실행. `maintenance-bot`에 `{"action":"list"}` POST 성공 — 열린 제보 0건.
+- **health 지표**: cron 2개 모두 활성(`daily-check`, `deliver-letters`), 구독 3개(전날과 동일). 최근 http 응답 1건(12:00:00Z)의 status_code는 null — 4xx/5xx 없음.
+- **진단**:
+  - 12:00 null은 기존과 같은 현상(`net.http_post` 기본 timeout으로 추정, 직접 확인된 것은 아님). 이 지표만으로는 오늘 `daily-check`가 끝까지 성공했는지 알 수 없음.
+  - `src/constants.js`의 `HOLIDAYS`에 2027년 데이터가 아직 없어 올해 공휴일이 표시되지 않음(코드로 확인, 12-31에 알린 건).
+- **조치**: 코드 변경 없음. 공휴일 누락은 제보/health 지표 건이 아니라서 수정하지 않고 알리기만 함 — 2027년 데이터 추가 필요. 스키마 변경 필요 — 사람 승인 필요: `supabase-setup.sql`의 `net.http_post` 두 곳(16번 섹션 `notify_partner()`, 17번 섹션 `daily-check` cron)에 `timeout_milliseconds := 30000` 추가(17번은 12-22, 16번은 12-28에 요청, 저장소 기준 아직 미반영).
+- **PR**: 없음.
+- **알림**: maintenance-bot의 `notify` 액션으로 위 내용을 발송(결과는 실행 세션에서 확인).
